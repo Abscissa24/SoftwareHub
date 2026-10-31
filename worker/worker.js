@@ -2,13 +2,26 @@
 // It (1) caches your release list so the site never hits GitHub's request limit,
 // (2) collects "notify me" email sign-ups, problem reports, and reviews, and
 // (3) optionally emails subscribers when you publish a new stable release.
-const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET,POST,OPTIONS", "Access-Control-Allow-Headers": "Content-Type" };
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET,POST,OPTIONS", "Access-Control-Allow-Headers": "Content-Type, Authorization", "Access-Control-Max-Age": "86400" };
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 const repos = (env) => (env.REPOS || "").split(",").map((s) => s.trim()).filter(Boolean);
+// Admin auth: "Authorization: Bearer <token>" (used by the site's console, keeps the token out of URLs and logs).
+// "?token=" is still accepted so the server-rendered /admin page and its links keep working.
+const safeEq = (a, b) => {
+  const x = new TextEncoder().encode(String(a)), y = new TextEncoder().encode(String(b));
+  let d = x.length ^ y.length;
+  for (let i = 0; i < Math.max(x.length, y.length); i++) d |= (x[i] || 0) ^ (y[i] || 0);
+  return d === 0;
+};
+const adminToken = (req, u) => {
+  const m = (req.headers.get("Authorization") || "").match(/^Bearer\s+(.+)$/i);
+  return m ? m[1].trim() : u.searchParams.get("token") || "";
+};
+const isAdmin = (req, u, env) => Boolean(env.ADMIN_TOKEN) && safeEq(adminToken(req, u), env.ADMIN_TOKEN);
 const clip = (v, n) => String(v || "").slice(0, n);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const when = (t) => { const d = new Date(Number(t)); return isNaN(d) ? "Unknown date" : d.toISOString().replace("T", " ").slice(0, 16) + " UTC"; };
-const html = (body) => new Response(body, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex, nofollow", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" } });
+const html = (body) => new Response(body, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex, nofollow", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" } });
 
 async function entries(env, prefix) {
   const list = await env.HUB.list({ prefix, limit: 1000 });
@@ -71,8 +84,9 @@ th{font-size:.78rem;text-transform:uppercase;letter-spacing:.05em;color:#4b5d5b;
 tr:last-child td{border-bottom:0}
 code{font:.85em ui-monospace,Menlo,Consolas,monospace}
 footer{margin-top:3rem;padding-top:1rem;border-top:2px solid #d8e3e0;font-size:.85rem;color:#4b5d5b}
-a{color:#0b6a70}
-@media(prefers-color-scheme:dark){body{background:#0f1514;color:#e4efed}header,footer{border-color:#2a3a37}.item,.tablewrap{background:#16201f;border-color:#2a3a37}.meta span{background:#22302e}.meta .date{background:none}.meta,.email,th,footer{color:#a9c0bb}th{background:#1b2826}th,td{border-color:#2a3a37}.count{background:#2a3a37}a{color:#5fd0bd}}
+a,.linkbtn{color:#0b6a70}
+.linkbtn{font:inherit;background:none;border:0;padding:0;text-decoration:underline;cursor:pointer}
+@media(prefers-color-scheme:dark){body{background:#0f1514;color:#e4efed}header,footer{border-color:#2a3a37}.item,.tablewrap{background:#16201f;border-color:#2a3a37}.meta span{background:#22302e}.meta .date{background:none}.meta,.email,th,footer{color:#a9c0bb}th{background:#1b2826}th,td{border-color:#2a3a37}.count{background:#2a3a37}a,.linkbtn{color:#5fd0bd}}
 </style>
 </head>
 <body>
@@ -94,7 +108,7 @@ ${fbRows || '<p class="empty">No reports yet.</p>'}
   ${revRows || '<p class="empty">No reviews yet.</p>'}
   </section>
   <footer>
-  <p>Generated ${new Date().toISOString().replace("T", " ").slice(0, 16)} UTC · <a href="/admin?token=${q}">Refresh</a> · <a href="/admin/run?token=${q}">Check for updates now</a> · <a href="/admin/feedback?token=${q}">Reports JSON</a> · <a href="/admin/subscribers?token=${q}">Sign-ups JSON</a> · <a href="/admin/reviews?token=${q}">Reviews JSON</a></p>
+  <p>Generated ${new Date().toISOString().replace("T", " ").slice(0, 16)} UTC · <a href="/admin?token=${q}">Refresh</a> · <form method="post" action="/admin/run?token=${q}" style="display:inline"><button type="submit" class="linkbtn">Check for updates now</button></form> · <a href="/admin/feedback?token=${q}">Reports JSON</a> · <a href="/admin/subscribers?token=${q}">Sign-ups JSON</a> · <a href="/admin/reviews?token=${q}">Reviews JSON</a></p>
   <p>Showing up to 1000 entries per section. Reports and reviews are kept for 180 days.</p>
 </footer>
 </main>
@@ -221,12 +235,13 @@ export default {
         }));
         return json(reviews.sort((a, b) => (b.t || 0) - (a.t || 0)));
       }
-      // GET /admin?token=...  (private dashboard), /admin/feedback?token=..., /admin/subscribers?token=..., /admin/reviews?token=...
+      // GET /admin (private dashboard), /admin/check, /admin/feedback, /admin/subscribers, /admin/reviews
+      // Auth: "Authorization: Bearer <token>" or ?token=<token>
       if (req.method === "GET" && p[0] === "admin") {
-        if (!env.ADMIN_TOKEN || u.searchParams.get("token") !== env.ADMIN_TOKEN) return json({ error: "not found" }, 404);
-        if (p.length === 1) return html(await adminPage(env, u.searchParams.get("token")));
+        if (!isAdmin(req, u, env)) return json({ error: "not found" }, 404);
+        if (p.length === 1) return html(await adminPage(env, adminToken(req, u)));
         if (p.length === 2 && p[1] === "check") return json({ ok: true });
-        if (p.length === 2 && p[1] === "run") return json(await runUpdates(env));
+        if (p.length === 2 && p[1] === "run") return json({ error: "use POST" }, 405);
         if (p.length === 2 && (p[1] === "feedback" || p[1] === "subscribers" || p[1] === "reviews")) {
           const prefix = p[1] === "feedback" ? "fb:" : p[1] === "reviews" ? "rev:" : "sub:";
           const list = await entries(env, prefix);
@@ -240,13 +255,17 @@ export default {
         }
         return json({ error: "not found" }, 404);
       }
+      // POST /admin/run     (check for new releases now and email subscribers)
       // POST /admin/delete  { type: "fb"|"sub"|"rev", key: "..." }
-      if (req.method === "POST" && p[0] === "admin" && p[1] === "delete") {
-        if (!env.ADMIN_TOKEN || u.searchParams.get("token") !== env.ADMIN_TOKEN) return json({ error: "not found" }, 404);
-        const b = await req.json();
-        if (!b.type || !b.key) return json({ error: "invalid" }, 400);
-        await env.HUB.delete(b.key);
-        return json({ ok: true });
+      if (req.method === "POST" && p[0] === "admin") {
+        if (!isAdmin(req, u, env)) return json({ error: "not found" }, 404);
+        if (p.length === 2 && p[1] === "run") return json(await runUpdates(env));
+        if (p[1] === "delete") {
+          const b = await req.json();
+          if (!b.type || !b.key) return json({ error: "invalid" }, 400);
+          await env.HUB.delete(b.key);
+          return json({ ok: true });
+        }
       }
     } catch (e) {
       return json({ error: "server error" }, 500);
