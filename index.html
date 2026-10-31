@@ -199,6 +199,13 @@ button.btn{border:0;font:inherit;font-weight:600;cursor:pointer}
   .admHead .badge{font-size:.72rem;margin-left:.4rem;vertical-align:middle}
   .admAct{display:flex;gap:.5rem}
   .admAct .admBtn{padding:.4rem 1rem;font-size:.9rem}
+  .admApps{display:flex;gap:.5rem;padding:0 1.6rem 1rem;overflow-x:auto}
+  .admApp{flex:none;display:inline-flex;align-items:center;gap:.5rem;padding:.4rem .9rem .4rem .45rem;border-radius:999px;border:2px solid var(--soft);background:var(--card);font-weight:700;font-size:.95rem;transition:border-color .2s}
+  .admApp:not(:has(img)){padding-left:.9rem}
+  .admApp img{width:26px;height:26px;border-radius:24%;object-fit:cover}
+  .admApp:hover{border-color:var(--mid)}
+  .admApp.active{border-color:var(--ink)}
+  #adminDash:not(.admAll) .colApp,#adminDash:not(.admAll) .admItem .app{display:none}
   .admTabs{display:flex;gap:.5rem;padding:0 1.6rem 1rem;border-bottom:2px solid var(--soft);overflow-x:auto}
   .admTab{flex:none;padding:.45rem 1rem;border-radius:999px;border:2px solid var(--soft);background:none;font-weight:600;font-size:.95rem;transition:border-color .2s}
   .admTab:hover{border-color:var(--mid)}
@@ -209,7 +216,7 @@ button.btn{border:0;font:inherit;font-weight:600;cursor:pointer}
   .admSection{display:none}
   .admSection.active{display:block}
   .admControls{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;margin-bottom:1rem}
-  .admSearch{flex:1 1 220px;max-width:380px}
+  .admSearch{flex:1 1 220px}
   .admControls .admAct{margin-left:auto}
   .admItem{background:var(--card);border:2px solid var(--soft);border-radius:22px;padding:1.1rem 1.3rem;margin-bottom:.8rem;transition:border-color .2s}
   .admItem:hover{border-color:var(--mid)}
@@ -236,7 +243,27 @@ button.btn{border:0;font:inherit;font-weight:600;cursor:pointer}
   .admTable tbody tr:hover{background:var(--lo)}
   .admTable td code{flex:none;background:var(--soft);color:var(--ink);padding:.1rem .5rem;border-radius:8px}
   .admTable .admEmpty{white-space:normal}
-  @media (max-width:600px){.admHead,.admBody{padding-inline:1.1rem}.admTabs{padding-inline:1.1rem}.admControls .admAct{margin-left:0;width:100%}.admControls .admAct .admBtn{flex:1}}
+  .admc:focus{outline:none}
+  .admSel{flex:none;padding:.55rem 1rem;border-radius:999px;border:2px solid var(--soft);background:var(--lo);color:var(--ink);font:inherit;font-size:.9rem;font-weight:600;max-width:100%}
+  .admSel:focus{border-color:var(--mid);outline:none}
+  .admBtn.sm{padding:.25rem .85rem;font-size:.82rem}
+  .admBtn.danger{background:none;border-color:var(--dng);color:var(--dng)}
+  .admBtn.armed{background:var(--dng);border-color:var(--dng);color:var(--card)}
+  .admBar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem .8rem;min-height:2.2rem;margin-bottom:.7rem;font-size:.88rem}
+  .admChk{display:inline-flex;align-items:center;gap:.55rem;cursor:pointer}
+  .admCount{opacity:.7}
+  .admBulk{display:flex;align-items:center;gap:.5rem}
+  .admSelN{font-weight:700}
+  .admc input[type=checkbox]{flex:none;width:17px;height:17px;margin:0;accent-color:var(--ink);cursor:pointer}
+  .admItem.sel{border-color:var(--ink)}
+  .admTable tr.sel{background:var(--lo)}
+  .admNew{flex:none;padding:.05rem .55rem;border-radius:999px;background:var(--ink);color:var(--lo);font-size:.68rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
+  .admTab .dot{display:inline-block;width:8px;height:8px;margin-left:.4rem;border-radius:50%;background:light-dark(#d98a00,#ffd43b);vertical-align:middle}
+  .admMoreWrap,.admMoreCell{text-align:center}
+  .admMoreWrap{margin-top:.4rem}
+  .admMoreCell{padding:.8rem}
+  .admTable .colChk{width:1%;padding-right:0}
+  @media (max-width:600px){.admHead,.admBody{padding-inline:1.1rem}.admTabs,.admApps{padding-inline:1.1rem}.admControls .admAct{margin-left:0;width:100%}.admControls .admAct .admBtn{flex:1}}
   </style>
 </head>
 <body>
@@ -564,34 +591,43 @@ APPS.forEach(function(a){if(!a.soon)load(a);loadReviews(a)});
     </div>
   </div>
   <div id="adminDash" hidden role="dialog" aria-modal="true" aria-label="Developer console">
-    <div class="admc">
+    <div class="admc" tabindex="-1">
       <div class="admHead">
         <div>
           <h2>Developer console <span class="badge">Live</span></h2>
-          <p class="sub" id="admStats">Loading live data…</p>
+          <p class="sub" id="admStats" aria-live="polite">Loading live data…</p>
         </div>
         <div class="admAct">
           <button class="admBtn ghost" id="admRefresh" type="button">Refresh</button>
           <button class="admBtn ghost" id="adminCloseDash" type="button">Close</button>
         </div>
       </div>
-      <div class="admTabs">
-        <button class="admTab active" data-tab="reports">Problem reports<span class="cnt" id="admCnt-reports">0</span></button>
-        <button class="admTab" data-tab="subscribers">Update sign-ups<span class="cnt" id="admCnt-subscribers">0</span></button>
-        <button class="admTab" data-tab="reviews">Reviews<span class="cnt" id="admCnt-reviews">0</span></button>
+      <div class="admApps" id="admApps" role="group" aria-label="Application"></div>
+      <div class="admTabs" role="tablist" aria-label="Section">
+        <button class="admTab active" role="tab" id="admTab-reports" aria-controls="admPanel-reports" aria-selected="true" data-tab="reports">Problem reports<span class="cnt" id="admCnt-reports">0</span><span class="dot" id="admDot-reports" hidden title="New since your last visit"></span></button>
+        <button class="admTab" role="tab" id="admTab-subscribers" aria-controls="admPanel-subscribers" aria-selected="false" tabindex="-1" data-tab="subscribers">Update sign-ups<span class="cnt" id="admCnt-subscribers">0</span><span class="dot" id="admDot-subscribers" hidden title="New since your last visit"></span></button>
+        <button class="admTab" role="tab" id="admTab-reviews" aria-controls="admPanel-reviews" aria-selected="false" tabindex="-1" data-tab="reviews">Reviews<span class="cnt" id="admCnt-reviews">0</span><span class="dot" id="admDot-reviews" hidden title="New since your last visit"></span></button>
       </div>
       <div class="admBody">
-        <div class="admSection active" data-section="reports">
-          <div class="admControls"><input class="admSearch" id="admSearchReports" placeholder="Search reports" aria-label="Search reports" type="search"></div>
+        <div class="admSection active" data-section="reports" role="tabpanel" id="admPanel-reports" aria-labelledby="admTab-reports">
+          <div class="admControls"><input class="admSearch" id="admSearch-reports" data-search="reports" placeholder="Search reports" aria-label="Search reports" type="search">
+            <select class="admSel" id="admOs" data-filter="os" data-kind="reports" aria-label="Filter by OS"><option value="">All OS</option></select>
+            <select class="admSel" id="admVer" data-filter="ver" data-kind="reports" aria-label="Filter by version"><option value="">All versions</option></select>
+            <div class="admAct"><button class="admBtn ghost" data-sort type="button">Newest first</button><button class="admBtn ghost" data-export="reports" type="button">Export CSV</button></div></div>
+          <div class="admBar" id="admBar-reports"><label class="admChk"><input type="checkbox" data-selall="reports" aria-label="Select shown"><span class="admCount"></span></label><div class="admBulk" hidden><span class="admSelN"></span><button class="admBtn ghost sm" data-bulk="clear" type="button">Clear</button><button class="admBtn danger sm" data-bulk="delete" type="button">Delete selected</button></div></div>
           <div id="admReportsList"><p class="admEmpty">Loading…</p></div>
         </div>
-        <div class="admSection" data-section="subscribers">
-          <div class="admControls"><input class="admSearch" id="admSearchSubscribers" placeholder="Search sign-ups" aria-label="Search sign-ups" type="search">
-            <div class="admAct"><button class="admBtn ghost" id="admExport" type="button">Export CSV</button><button class="admBtn" id="admSendBtn" type="button">Send update emails now</button></div></div>
-          <div class="admTableWrap"><table class="admTable"><thead><tr><th>App</th><th>Repository</th><th>Email</th><th>Signed up</th><th></th></tr></thead><tbody id="admSubscribersBody"></tbody></table></div>
+        <div class="admSection" data-section="subscribers" role="tabpanel" id="admPanel-subscribers" aria-labelledby="admTab-subscribers">
+          <div class="admControls"><input class="admSearch" id="admSearch-subscribers" data-search="subscribers" placeholder="Search sign-ups" aria-label="Search sign-ups" type="search">
+            <div class="admAct"><button class="admBtn ghost" data-sort type="button">Newest first</button><button class="admBtn ghost" data-export="subscribers" type="button">Export CSV</button><button class="admBtn" id="admSendBtn" type="button">Send update emails (all apps)</button></div></div>
+          <div class="admBar" id="admBar-subscribers"><label class="admChk"><input type="checkbox" data-selall="subscribers" aria-label="Select shown"><span class="admCount"></span></label><div class="admBulk" hidden><span class="admSelN"></span><button class="admBtn ghost sm" data-bulk="clear" type="button">Clear</button><button class="admBtn danger sm" data-bulk="delete" type="button">Delete selected</button></div></div>
+          <div class="admTableWrap"><table class="admTable"><thead><tr><th class="colChk"></th><th class="colApp">App</th><th>Repository</th><th>Email</th><th>Signed up</th><th></th></tr></thead><tbody id="admSubscribersBody"></tbody></table></div>
         </div>
-        <div class="admSection" data-section="reviews">
-          <div class="admControls"><input class="admSearch" id="admSearchReviews" placeholder="Search reviews" aria-label="Search reviews" type="search"></div>
+        <div class="admSection" data-section="reviews" role="tabpanel" id="admPanel-reviews" aria-labelledby="admTab-reviews">
+          <div class="admControls"><input class="admSearch" id="admSearch-reviews" data-search="reviews" placeholder="Search reviews" aria-label="Search reviews" type="search">
+            <select class="admSel" id="admRating" data-filter="rating" data-kind="reviews" aria-label="Filter by rating"><option value="">All ratings</option><option value="5">5 ★</option><option value="4">4 ★</option><option value="3">3 ★</option><option value="2">2 ★</option><option value="1">1 ★</option></select>
+            <div class="admAct"><button class="admBtn ghost" data-sort type="button">Newest first</button><button class="admBtn ghost" data-export="reviews" type="button">Export CSV</button></div></div>
+          <div class="admBar" id="admBar-reviews"><label class="admChk"><input type="checkbox" data-selall="reviews" aria-label="Select shown"><span class="admCount"></span></label><div class="admBulk" hidden><span class="admSelN"></span><button class="admBtn ghost sm" data-bulk="clear" type="button">Clear</button><button class="admBtn danger sm" data-bulk="delete" type="button">Delete selected</button></div></div>
           <div id="admReviewsList"><p class="admEmpty">Loading…</p></div>
         </div>
       </div>
@@ -602,23 +638,244 @@ APPS.forEach(function(a){if(!a.soon)load(a);loadReviews(a)});
   // ===== Admin console =====
   var adminToken = null;
   var adminBrandClicks = 0;
+  var ADM_PAGE = 25;                 // records shown per tab before "Show more"
+  var ADM_IDLE = 20 * 60 * 1000;     // auto log-out after 20 minutes without interaction
+  var ADM_KINDS = ["reports", "subscribers", "reviews"];
+  var ADM_TYPE = { reports: "fb", subscribers: "sub", reviews: "rev" };
+  var ADM_LIST = { reports: "admReportsList", subscribers: "admSubscribersBody", reviews: "admReviewsList" };
+  var ADM_NAME = { reports: "reports", subscribers: "sign-ups", reviews: "reviews" };
+  var adminData = { reports: [], subscribers: [], reviews: [] };
+  var admApp = "", admAppsSig = "", admSort = "new";
+  var admLimit = { reports: ADM_PAGE, subscribers: ADM_PAGE, reviews: ADM_PAGE };
+  var admView = { reports: [], subscribers: [], reviews: [] };   // filtered + sorted list per tab
+  var admSel = {}, admSelKind = "";                              // bulk selection (key -> type), one tab at a time
+  var admReq = 0, admLast = 0, admSeen = 0, admUpdated = 0, admTimer = null, admTicks = 0, admOpener = null, admDeb = {};
 
-  // Easter egg: 5 clicks on the brand name opens the admin login modal
-  document.addEventListener("click", function(e) {
-    if (e.target.classList.contains("brand") || (e.target.closest && e.target.closest(".brand"))) {
-      var b = e.target.closest(".brand") || e.target;
-      if (b.textContent.includes(SITE) && !location.hash) {
-        adminBrandClicks++;
-        if (adminBrandClicks >= 5) {
-          adminBrandClicks = 0;
-          showAdminModal();
-        }
-        return;
-      }
+  // The token travels in an Authorization header, never in the URL
+  function admHeaders(extra) {
+    var h = { "Accept": "application/json", "Authorization": "Bearer " + adminToken };
+    for (var k in extra) h[k] = extra[k];
+    return h;
+  }
+
+  // ----- Record helpers -----
+  function admSubEmail(x) {
+    var rest = String(x.key || "").slice(4), i = rest.indexOf(":");
+    return i > -1 ? rest.slice(i + 1) : (x.email || "");
+  }
+  function admRepoOf(rec, kind) {
+    var k = String(rec.key || "");
+    if (kind === "subscribers") { var rest = k.slice(4), i = rest.indexOf(":"); return i > -1 ? rest.slice(0, i) : rest; }
+    if (kind === "reviews") return k.split(":")[1] || "";
+    return "";
+  }
+  function admTime(rec, kind) {
+    var t;
+    if (kind === "reports") t = parseInt(String(rec.key || "").split(":")[1], 10);
+    else if (kind === "reviews") t = parseInt(String(rec.key || "").split(":")[2], 10);
+    else t = new Date(rec.t).getTime();
+    return isNaN(t) ? 0 : t;
+  }
+  function admWhen(rec, kind) { var t = admTime(rec, kind); return t ? fmtDate(t) : ""; }
+  function admIsNew(rec, kind) { return admSeen > 0 && admTime(rec, kind) > admSeen; }
+
+  // ----- Per-app scoping: one app at a time by default, "All apps" aggregates -----
+  function admOwner(rec, kind) {
+    var cand = [rec.app, admRepoOf(rec, kind)].map(function(v) { return String(v || "").toLowerCase(); });
+    var hit = APPS.filter(function(a) {
+      var names = [a.id, a.name, a.repo, String(a.repo || "").split("/").pop()].map(function(v) { return String(v || "").toLowerCase(); });
+      return !a.soon && cand.some(function(c) { return c && names.indexOf(c) > -1; });
+    })[0];
+    return hit ? hit.id : "other";
+  }
+  function admScope(kind) {
+    var list = adminData[kind];
+    return admApp === "all" ? list : list.filter(function(r) { return admOwner(r, kind) === admApp; });
+  }
+  function admLabel() {
+    if (admApp === "all") return "any app";
+    if (admApp === "other") return "other apps";
+    var a = byId(admApp);
+    return a ? a.name : admApp;
+  }
+  // App buttons are built once (icons included) and only toggled afterwards
+  function renderAdminApps() {
+    var hasOther = ADM_KINDS.some(function(k) { return adminData[k].some(function(r) { return admOwner(r, k) === "other"; }); });
+    var pills = APPS.filter(function(a) { return !a.soon; }).map(function(a) { return { id: a.id, label: a.name, icon: a.icon }; });
+    if (hasOther) pills.push({ id: "other", label: "Other" });
+    pills.push({ id: "all", label: "All apps" });
+    if (!pills.some(function(x) { return x.id === admApp; })) admApp = pills[0].id;
+    var sig = pills.map(function(x) { return x.id; }).join(","), box = $("admApps");
+    if (sig !== admAppsSig) {
+      box.innerHTML = pills.map(function(x) {
+        return '<button type="button" class="admApp" data-app="' + esc(x.id) + '">' + (x.icon ? '<img src="' + esc(x.icon) + '" alt="">' : "") + esc(x.label) + '</button>';
+      }).join("");
+      admAppsSig = sig;
     }
-  });
+    [].forEach.call(box.children, function(b) {
+      var on = b.dataset.app === admApp;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-pressed", String(on));
+    });
+    $("adminDash").classList.toggle("admAll", admApp === "all");
+  }
 
+  // ----- Filtering, sorting, paging -----
+  function admText(r, kind) {
+    return (kind === "subscribers" ? (r.app || "") + " " + admSubEmail(r) + " " + admRepoOf(r, kind)
+      : (r.app || "") + " " + (r.message || "") + " " + (r.email || "")).toLowerCase();
+  }
+  function admFillSelect(id, vals, prefix) {
+    var sel = $(id), cur = sel.value, first = sel.options[0];
+    var uniq = vals.filter(function(v, i) { return v && vals.indexOf(v) === i; })
+      .sort(function(a, b) { return String(a).localeCompare(String(b), undefined, { numeric: true }); });
+    sel.innerHTML = "";
+    sel.appendChild(first);
+    uniq.forEach(function(v) { var o = document.createElement("option"); o.value = v; o.textContent = (prefix || "") + v; sel.appendChild(o); });
+    sel.value = uniq.indexOf(cur) > -1 ? cur : "";
+  }
+  function admItems(kind) {
+    var q = $("admSearch-" + kind).value.toLowerCase();
+    var os = kind === "reports" ? $("admOs").value : "";
+    var ver = kind === "reports" ? $("admVer").value : "";
+    var rt = kind === "reviews" ? $("admRating").value : "";
+    var items = admScope(kind).filter(function(r) {
+      if (q && admText(r, kind).indexOf(q) < 0) return false;
+      if (os && r.os !== os) return false;
+      if (ver && String(r.version) !== ver) return false;
+      if (rt && String(r.rating || 0) !== rt) return false;
+      return true;
+    });
+    items.sort(function(a, b) { var d = admTime(b, kind) - admTime(a, kind); return admSort === "new" ? d : -d; });
+    return items;
+  }
+  function admResetLimits() { ADM_KINDS.forEach(function(k) { admLimit[k] = ADM_PAGE; }); }
+
+  // ----- Selection (bulk actions) -----
+  function admClearSel() {
+    admSel = {}; admSelKind = "";
+    [].forEach.call(document.querySelectorAll("#adminDash [data-pick]:checked"), function(c) {
+      c.checked = false;
+      var row = c.closest(".admItem,tr"); if (row) row.classList.remove("sel");
+    });
+    ADM_KINDS.forEach(updateBar);
+  }
+  function updateBar(kind) {
+    var bar = $("admBar-" + kind), items = admView[kind] || [];
+    var shown = items.slice(0, admLimit[kind]);
+    var n = admSelKind === kind ? Object.keys(admSel).length : 0;
+    var chosen = shown.filter(function(r) { return n && admSel[r.key]; }).length;
+    bar.querySelector(".admCount").textContent = items.length ? "Showing " + shown.length + " of " + items.length : "";
+    var all = bar.querySelector("[data-selall]");
+    all.disabled = !shown.length;
+    all.checked = shown.length > 0 && chosen === shown.length;
+    all.indeterminate = chosen > 0 && chosen < shown.length;
+    var bulk = bar.querySelector(".admBulk");
+    bulk.hidden = n === 0;
+    bulk.querySelector(".admSelN").textContent = n + " selected";
+    var d = bulk.querySelector("[data-bulk=delete]");
+    d.classList.remove("armed"); d.textContent = "Delete selected";
+  }
+
+  // ----- Rendering -----
+  function admPick(r, kind) {
+    var on = admSelKind === kind && admSel[r.key];
+    return '<input type="checkbox" data-pick data-kind="' + kind + '" data-type="' + ADM_TYPE[kind] + '" data-key="' + esc(r.key) + '" aria-label="Select"' + (on ? " checked" : "") + '>';
+  }
+  function admMore(kind, left) {
+    if (left <= 0) return "";
+    var btn = '<button type="button" class="admBtn ghost" data-more="' + kind + '">Show more (' + left + ' left)</button>';
+    return kind === "subscribers" ? '<tr><td colspan="6" class="admMoreCell">' + btn + '</td></tr>' : '<div class="admMoreWrap">' + btn + '</div>';
+  }
+  function renderAdminTab(kind) {
+    if (kind === "reports") {
+      var scoped = admScope("reports");
+      admFillSelect("admOs", scoped.map(function(r) { return r.os; }));
+      admFillSelect("admVer", scoped.map(function(r) { return r.version == null ? "" : String(r.version); }), "v");
+    }
+    var base = admScope(kind), items = admItems(kind);
+    admView[kind] = items;
+    var shown = items.slice(0, admLimit[kind]), html;
+    var empty = base.length ? "No " + ADM_NAME[kind] + " match." : "No " + ADM_NAME[kind] + " for " + admLabel() + " yet.";
+    if (kind === "reports") {
+      html = shown.map(function(r) {
+        var on = admSelKind === kind && admSel[r.key];
+        return '<div class="admItem' + (on ? " sel" : "") + '"><div class="meta">' + admPick(r, kind) + '<strong class="app">' + esc(r.app || "") + '</strong>' + (r.version ? '<span>v' + esc(r.version) + '</span>' : '') + (r.os ? '<span>' + esc(r.os) + '</span>' : '') + (admIsNew(r, kind) ? '<b class="admNew">New</b>' : '') + '<span class="date">' + esc(admWhen(r, kind)) + '</span></div><div class="msg">' + esc(r.message || "").replace(/\n/g, "<br>") + '</div><div class="foot"><div class="email">' + (r.email ? '<a href="mailto:' + esc(r.email) + '">' + esc(r.email) + '</a>' : 'No email') + '</div><button class="del" data-type="fb" data-key="' + esc(r.key) + '">Delete</button></div></div>';
+      }).join("");
+      $(ADM_LIST[kind]).innerHTML = shown.length ? html + admMore(kind, items.length - shown.length) : '<p class="admEmpty">' + empty + '</p>';
+    } else if (kind === "subscribers") {
+      html = shown.map(function(x) {
+        var email = admSubEmail(x), on = admSelKind === kind && admSel[x.key];
+        return '<tr' + (on ? ' class="sel"' : '') + '><td class="colChk">' + admPick(x, kind) + '</td><td class="colApp">' + esc(x.app || "") + '</td><td><code>' + esc(admRepoOf(x, kind)) + '</code></td><td><a href="mailto:' + esc(email) + '">' + esc(email) + '</a> ' + (admIsNew(x, kind) ? '<b class="admNew">New</b>' : '') + '</td><td>' + (x.t ? esc(fmtDate(x.t)) : "") + '</td><td><button class="del" data-type="sub" data-key="' + esc(x.key) + '">Delete</button></td></tr>';
+      }).join("");
+      $(ADM_LIST[kind]).innerHTML = shown.length ? html + admMore(kind, items.length - shown.length) : '<tr><td colspan="6"><p class="admEmpty">' + empty + '</p></td></tr>';
+    } else {
+      html = shown.map(function(r) {
+        var stars = "", on = admSelKind === kind && admSel[r.key];
+        for (var i = 0; i < 5; i++) stars += i < (r.rating || 0) ? "★" : "☆";
+        return '<div class="admItem' + (on ? " sel" : "") + '"><div class="meta">' + admPick(r, kind) + '<strong class="app">' + esc(r.app || "") + '</strong><code>' + esc(admRepoOf(r, kind)) + '</code><span class="rate" aria-label="' + (r.rating || 0) + ' out of 5">' + stars + '</span>' + (admIsNew(r, kind) ? '<b class="admNew">New</b>' : '') + '<span class="date">' + esc(admWhen(r, kind)) + '</span></div><div class="msg">' + esc(r.message || "").replace(/\n/g, "<br>") + '</div><div class="foot"><div class="email">' + (r.email ? '<a href="mailto:' + esc(r.email) + '">' + esc(r.email) + '</a>' : 'Anonymous') + '</div><button class="del" data-type="rev" data-key="' + esc(r.key) + '">Delete</button></div></div>';
+      }).join("");
+      $(ADM_LIST[kind]).innerHTML = shown.length ? html + admMore(kind, items.length - shown.length) : '<p class="admEmpty">' + empty + '</p>';
+    }
+    updateBar(kind);
+  }
+
+  function updateAdminMeta() {
+    var c = {}, fresh = 0;
+    ADM_KINDS.forEach(function(k) {
+      var list = admScope(k), n = list.filter(function(r) { return admIsNew(r, k); }).length;
+      c[k] = list.length; fresh += n;
+      $("admCnt-" + k).textContent = list.length;
+      $("admDot-" + k).hidden = n === 0;
+    });
+    var rated = admScope("reviews").filter(function(x) { return x.rating > 0; });
+    var avg = rated.length ? (rated.reduce(function(n, x) { return n + x.rating; }, 0) / rated.length).toFixed(1) : "";
+    var who = admApp === "all" ? "All apps" : admApp === "other" ? "Other" : admLabel();
+    var t = admUpdated ? new Date(admUpdated).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "";
+    $("admStats").textContent = who + " · " + c.reports + " report" + (c.reports === 1 ? "" : "s") + " · " + c.subscribers + " sign-up" + (c.subscribers === 1 ? "" : "s") + " · " + c.reviews + " review" + (c.reviews === 1 ? "" : "s") + (avg ? " · ★ " + avg + " average" : "") + (fresh ? " · " + fresh + " new" : "") + (t ? " · updated " + t : "");
+  }
+
+  function renderAll() {
+    if (admSelKind) {   // drop selected records that no longer exist
+      var have = {};
+      adminData[admSelKind].forEach(function(r) { have[r.key] = 1; });
+      Object.keys(admSel).forEach(function(k) { if (!have[k]) delete admSel[k]; });
+      if (!Object.keys(admSel).length) admSelKind = "";
+    }
+    renderAdminApps();
+    ADM_KINDS.forEach(renderAdminTab);
+    updateAdminMeta();
+  }
+
+  // ----- Loading (stale responses are ignored; silent = background refresh) -----
+  function loadAdminData(done, silent) {
+    if (!adminToken) return;
+    var my = ++admReq, h = admHeaders();
+    Promise.all([
+      fetch(API_BASE + "/admin/feedback", { headers: h }).then(r => r.json()),
+      fetch(API_BASE + "/admin/subscribers", { headers: h }).then(r => r.json()),
+      fetch(API_BASE + "/admin/reviews", { headers: h }).then(r => r.json())
+    ]).then(function(d) {
+      if (my !== admReq || !adminToken) return;
+      d = d.map(function(x) { return x || []; });
+      if (!d.every(Array.isArray)) throw new Error("Unexpected response");
+      adminData.reports = d[0];
+      adminData.subscribers = d[1];
+      adminData.reviews = d[2];
+      admUpdated = Date.now();
+      renderAll();
+    }).catch(function() {
+      if (my !== admReq || !adminToken || silent) return;
+      $("admReportsList").innerHTML = '<p class="admEmpty">Failed to load data.</p>';
+      $("admReviewsList").innerHTML = '<p class="admEmpty">Failed to load data.</p>';
+      $("admSubscribersBody").innerHTML = '<tr><td colspan="6"><p class="admEmpty">Failed to load data.</p></td></tr>';
+      $("admStats").textContent = "Couldn’t load data. Try Refresh.";
+    }).then(function() { if (done) done(); });
+  }
+
+  // ----- Open / close -----
   function showAdminModal() {
+    admOpener = document.activeElement;
     $("adminModal").hidden = false;
     $("adminPass").value = "";
     $("adminPass").type = "password";
@@ -627,172 +884,175 @@ APPS.forEach(function(a){if(!a.soon)load(a);loadReviews(a)});
     $("adminErr").textContent = "";
     $("adminPass").focus();
   }
-
-  $("adminCancelBtn").addEventListener("click", function() {
-    $("adminModal").hidden = true;
-  });
-
-  $("adminPass").addEventListener("keydown", function(e) {
-    if (e.key === "Escape") $("adminModal").hidden = true;
-    if (e.key === "Enter") adminLogin();
-  });
+  function admRestoreFocus() { if (admOpener && admOpener.focus && admOpener.isConnected) admOpener.focus(); }
 
   function adminLogin() {
-    var pass = $("adminPass").value.trim();
-    if (!pass) return;
+    var pass = $("adminPass").value.trim(), lb = $("adminLoginBtn");
+    if (!pass || lb.disabled) return;
+    lb.disabled = true;
     $("adminErr").textContent = "Checking…";
-    fetch(API_BASE + "/admin/check?token=" + encodeURIComponent(pass), { headers: { "Accept": "application/json" } })
+    fetch(API_BASE + "/admin/check", { headers: { "Accept": "application/json", "Authorization": "Bearer " + pass } })
       .then(function(r) { return r.json(); })
       .then(function(d) {
+        lb.disabled = false;
         if (d.ok) {
           adminToken = pass;
           $("adminModal").hidden = true;
           $("adminDash").hidden = false;
-          loadAdminData();
+          adminOpen();
         } else {
           $("adminErr").textContent = "Invalid token.";
         }
       })
-      .catch(function() { $("adminErr").textContent = "Network error. Try again."; });
+      .catch(function() { lb.disabled = false; $("adminErr").textContent = "Network error. Try again."; });
   }
 
-  $("adminLoginBtn").addEventListener("click", adminLogin);
+  function adminOpen() {
+    admApp = ""; admAppsSig = ""; admSort = "new"; admUpdated = 0;
+    syncSort(); admResetLimits(); admClearSel();
+    ["reports", "subscribers", "reviews"].forEach(function(k) { $("admSearch-" + k).value = ""; });
+    $("admOs").value = ""; $("admVer").value = ""; $("admRating").value = "";
+    try { admSeen = parseInt(localStorage.getItem("hub-adm-seen"), 10) || 0; } catch (e) { admSeen = 0; }
+    admLast = Date.now(); admTicks = 0;
+    clearInterval(admTimer);
+    admTimer = setInterval(admTick, 30000);
+    $("admStats").textContent = "Loading live data…";
+    renderAdminApps();
+    admShowTab("reports");
+    document.querySelector("#adminDash .admc").focus();
+    loadAdminData();
+  }
 
-  $("adminCloseDash").addEventListener("click", function() {
+  function adminLogout(msg) {
+    if ($("adminDash").hidden) return;
+    try { localStorage.setItem("hub-adm-seen", String(Date.now())); } catch (e) {}
     $("adminDash").hidden = true;
     adminToken = null;
-  });
-
-  // Tab switching
-  document.addEventListener("click", function(e) {
-    if (!$("adminDash").hidden) {
-      var tab = e.target.closest("[data-tab]");
-      if (tab) {
-        document.querySelectorAll(".admTab").forEach(function(t) { t.classList.toggle("active", t === tab); });
-        document.querySelectorAll("[data-section]").forEach(function(s) { s.classList.toggle("active", s.dataset.section === tab.dataset.tab); });
-      }
-    }
-  });
-
-  var adminData = { reports: [], subscribers: [], reviews: [] };
-
-  function loadAdminData(done) {
-    if (!adminToken) return;
-    var h = { "Accept": "application/json" };
-    Promise.all([
-      fetch(API_BASE + "/admin/feedback?token=" + adminToken, { headers: h }).then(r => r.json()),
-      fetch(API_BASE + "/admin/subscribers?token=" + adminToken, { headers: h }).then(r => r.json()),
-      fetch(API_BASE + "/admin/reviews?token=" + adminToken, { headers: h }).then(r => r.json())
-    ]).then(function(d) {
-      adminData.reports = d[0] || [];
-      adminData.subscribers = d[1] || [];
-      adminData.reviews = d[2] || [];
-      renderAdminTab("reports");
-      renderAdminTab("subscribers");
-      renderAdminTab("reviews");
-      updateAdminMeta();
-    }).catch(function() {
-      $("admReportsList").innerHTML = '<p class="admEmpty">Failed to load data.</p>';
-      $("admReviewsList").innerHTML = '<p class="admEmpty">Failed to load data.</p>';
-      $("admSubscribersBody").innerHTML = '<tr><td colspan="5"><p class="admEmpty">Failed to load data.</p></td></tr>';
-      $("admStats").textContent = "Couldn’t load data. Try Refresh.";
-    }).then(function() { if (done) done(); });
+    admReq++;                              // ignore anything still in flight
+    clearInterval(admTimer); admTimer = null;
+    adminData = { reports: [], subscribers: [], reviews: [] };   // don't leave records in memory/DOM
+    admView = { reports: [], subscribers: [], reviews: [] };
+    admSel = {}; admSelKind = "";
+    $("admReportsList").innerHTML = '<p class="admEmpty">Loading…</p>';
+    $("admReviewsList").innerHTML = '<p class="admEmpty">Loading…</p>';
+    $("admSubscribersBody").innerHTML = "";
+    if (msg) toast(msg);
+    admRestoreFocus();
   }
 
-  function updateAdminMeta() {
-    var r = adminData.reports.length, s = adminData.subscribers.length, v = adminData.reviews.length;
-    $("admCnt-reports").textContent = r;
-    $("admCnt-subscribers").textContent = s;
-    $("admCnt-reviews").textContent = v;
-    var rated = adminData.reviews.filter(function(x) { return x.rating > 0; });
-    var avg = rated.length ? (rated.reduce(function(n, x) { return n + x.rating; }, 0) / rated.length).toFixed(1) : "";
-    $("admStats").textContent = r + " report" + (r === 1 ? "" : "s") + " · " + s + " sign-up" + (s === 1 ? "" : "s") + " · " + v + " review" + (v === 1 ? "" : "s") + (avg ? " · ★ " + avg + " average" : "");
-  }
-
-  function renderAdminTab(tab) {
-    if (tab === "reports") {
-      var f = $("admSearchReports").value.toLowerCase();
-      var items = adminData.reports.filter(function(r) {
-        return (r.app + " " + (r.message||"") + " " + (r.email||"")).toLowerCase().indexOf(f) > -1;
-      });
-      $("admReportsList").innerHTML = items.length ? items.map(function(r) {
-        var parts = String(r.key || "").split(":");
-        var when = parts[1] ? fmtDate(parseInt(parts[1])) : "";
-        return '<div class="admItem"><div class="meta"><strong class="app">' + esc(r.app||"") + '</strong>' + (r.version?'<span>v'+esc(r.version)+'</span>':'') + (r.os?'<span>'+esc(r.os)+'</span>':'') + '<span class="date">' + esc(when) + '</span></div><div class="msg">' + esc(r.message||"").replace(/\n/g,"<br>") + '</div><div class="foot"><div class="email">' + (r.email?'<a href="mailto:'+esc(r.email)+'">'+esc(r.email)+'</a>':'No email') + '</div><button class="del" data-type="fb" data-key="'+esc(r.key)+'">Delete</button></div></div>';
-      }).join("") : '<p class="admEmpty">No reports match.</p>';
-    } else if (tab === "subscribers") {
-      var s = $("admSearchSubscribers").value.toLowerCase();
-      var items2 = adminData.subscribers.filter(function(x) {
-        return (x.app + " " + (x.email||"")).toLowerCase().indexOf(s) > -1;
-      });
-      $("admSubscribersBody").innerHTML = items2.length ? items2.map(function(x) {
-        var rest = String(x.key || "").slice(4);
-        var i2 = rest.indexOf(":");
-        var repo = i2 > -1 ? rest.slice(0, i2) : rest;
-        var email = i2 > -1 ? rest.slice(i2 + 1) : "";
-        return '<tr><td>' + esc(x.app||"") + '</td><td><code>' + esc(repo) + '</code></td><td><a href="mailto:' + esc(email) + '">' + esc(email) + '</a></td><td>' + (x.t?esc(fmtDate(x.t)):"") + '</td><td><button class="del" data-type="sub" data-key="' + esc(x.key) + '">Delete</button></td></tr>';
-      }).join("") : '<tr><td colspan="5"><p class="admEmpty">No sign-ups match.</p></td></tr>';
-    } else if (tab === "reviews") {
-      var rv = $("admSearchReviews").value.toLowerCase();
-      var items3 = adminData.reviews.filter(function(r) {
-        return (r.app + " " + (r.message||"") + " " + (r.email||"")).toLowerCase().indexOf(rv) > -1;
-      });
-      $("admReviewsList").innerHTML = items3.length ? items3.map(function(r) {
-        var parts = String(r.key || "").split(":");
-        var repo = parts[1] || "";
-        var when = parts[2] ? fmtDate(parseInt(parts[2])) : "";
-        var stars = "";
-        for (var i = 0; i < 5; i++) stars += i < (r.rating||0) ? "★" : "☆";
-        return '<div class="admItem"><div class="meta"><strong class="app">' + esc(r.app||"") + '</strong><code>' + esc(repo) + '</code><span class="rate" aria-label="' + (r.rating||0) + ' out of 5">' + stars + '</span><span class="date">' + esc(when) + '</span></div><div class="msg">' + esc(r.message||"").replace(/\n/g,"<br>") + '</div><div class="foot"><div class="email">' + (r.email?'<a href="mailto:'+esc(r.email)+'">'+esc(r.email)+'</a>':'Anonymous') + '</div><button class="del" data-type="rev" data-key="'+esc(r.key)+'">Delete</button></div></div>';
-      }).join("") : '<p class="admEmpty">No reviews match.</p>';
-    }
-  }
-
-  // Search filtering
-  document.addEventListener("input", function(e) {
-    if (!$("adminDash").hidden) {
-      if (e.target.id === "admSearchReports") renderAdminTab("reports");
-      if (e.target.id === "admSearchSubscribers") renderAdminTab("subscribers");
-      if (e.target.id === "admSearchReviews") renderAdminTab("reviews");
-    }
-  });
-
-  // Delete record (first click arms the button, second click deletes)
-  document.addEventListener("click", function(e) {
+  // Background refresh every minute + idle log-out (checked every 30s)
+  function admTick() {
     if ($("adminDash").hidden) return;
-    var btn = e.target.closest(".del[data-key]");
-    if (!btn) return;
-    if (!btn.classList.contains("armed")) {
-      btn.classList.add("armed");
-      btn.textContent = "Confirm delete";
-      setTimeout(function() {
-        if (btn.isConnected && btn.classList.contains("armed")) { btn.classList.remove("armed"); btn.textContent = "Delete"; }
-      }, 3000);
-      return;
+    if (Date.now() - admLast > ADM_IDLE) { adminLogout("Logged out after 20 minutes of inactivity."); return; }
+    admTicks++;
+    if (admTicks % 2 === 0 && !document.hidden && !document.querySelector("#adminDash .armed, #adminDash button:disabled")) loadAdminData(null, true);
+  }
+
+  // ----- Tabs, sorting, export, send -----
+  function admShowTab(name) {
+    [].forEach.call(document.querySelectorAll(".admTab"), function(t) {
+      var on = t.dataset.tab === name;
+      t.classList.toggle("active", on);
+      t.setAttribute("aria-selected", String(on));
+      t.tabIndex = on ? 0 : -1;
+    });
+    [].forEach.call(document.querySelectorAll("[data-section]"), function(s) { s.classList.toggle("active", s.dataset.section === name); });
+    document.querySelector("#adminDash .admBody").scrollTop = 0;
+    admClearSel();
+  }
+  function syncSort() {
+    [].forEach.call(document.querySelectorAll("[data-sort]"), function(b) { b.textContent = admSort === "new" ? "Newest first" : "Oldest first"; });
+  }
+  function admArm(btn, armedText, idleText, ms) {
+    if (btn.classList.contains("armed")) { btn.classList.remove("armed"); return false; }
+    btn.classList.add("armed");
+    btn.textContent = armedText;
+    setTimeout(function() {
+      if (btn.isConnected && btn.classList.contains("armed")) { btn.classList.remove("armed"); btn.textContent = idleText; }
+    }, ms);
+    return true;
+  }
+
+  function admExportCsv(kind) {
+    var items = admView[kind] || [];
+    if (!items.length) { toast("Nothing to export."); return; }
+    var head, rows;
+    if (kind === "reports") {
+      head = ["App", "Version", "OS", "Date", "Email", "Message"];
+      rows = items.map(function(r) { return [r.app, r.version, r.os, admWhen(r, kind), r.email, r.message]; });
+    } else if (kind === "subscribers") {
+      head = ["App", "Repository", "Email", "Signed up"];
+      rows = items.map(function(x) { return [x.app, admRepoOf(x, kind), admSubEmail(x), x.t ? fmtDate(x.t) : ""]; });
+    } else {
+      head = ["App", "Repository", "Rating", "Date", "Email", "Message"];
+      rows = items.map(function(r) { return [r.app, admRepoOf(r, kind), r.rating, admWhen(r, kind), r.email, r.message]; });
     }
-    var type = btn.dataset.type, key = btn.dataset.key;
+    var cell = function(v) {
+      v = String(v == null ? "" : v);
+      if (/^[=+\-@\t\r]/.test(v)) v = "'" + v;      // stop spreadsheets running cells as formulas
+      return '"' + v.replace(/"/g, '""') + '"';
+    };
+    var csv = "\ufeff" + [head].concat(rows).map(function(r) { return r.map(cell).join(","); }).join("\r\n");
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    a.download = { reports: "problem-reports", subscribers: "subscribers", reviews: "reviews" }[kind] + "-" + (admApp === "all" ? "all-apps" : admApp) + "-" + new Date().toISOString().slice(0, 10) + ".csv";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function() { URL.revokeObjectURL(a.href); }, 1000);
+    toast("Exported " + items.length + " " + (items.length > 1 ? ADM_NAME[kind] : ADM_NAME[kind].replace(/s$/, "")) + ".");
+  }
+
+  // Delete: first click arms the button, second click deletes (same request as before)
+  function admDeleteOne(btn) {
+    if (admArm(btn, "Confirm delete", "Delete", 3000)) return;
     btn.disabled = true;
-    fetch(API_BASE + "/admin/delete?token=" + adminToken, {
+    btn.textContent = "Deleting…";
+    fetch(API_BASE + "/admin/delete", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ type: type, key: key })
+      headers: admHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ type: btn.dataset.type, key: btn.dataset.key })
     }).then(function(r) { return r.json(); })
      .then(function(d) {
        if (d.ok) { loadAdminData(); toast("Deleted."); }
-       else { btn.disabled = false; toast("Delete failed."); }
-     }).catch(function() { btn.disabled = false; toast("Delete failed."); });
-  });
-
-  // Send update emails now   });
+       else { btn.disabled = false; btn.textContent = "Delete"; toast("Delete failed."); }
+     }).catch(function() { btn.disabled = false; btn.textContent = "Delete"; toast("Delete failed."); });
+  }
+  // Bulk delete: same single-record requests, sent one after another
+  function admDeleteSelected(kind, btn) {
+    var keys = Object.keys(admSel), n = keys.length;
+    if (!n) return;
+    if (admArm(btn, "Confirm delete " + n, "Delete selected", 3500)) return;
+    var ok = 0, i = 0, type = ADM_TYPE[kind];
+    btn.disabled = true;
+    btn.textContent = "Deleting…";
+    (function next() {
+      if (!adminToken) return;
+      if (i >= keys.length) {
+        btn.disabled = false;
+        admClearSel();
+        toast(ok === keys.length ? "Deleted " + ok + "." : "Deleted " + ok + " of " + keys.length + " (some failed).");
+        loadAdminData();
+        return;
+      }
+      fetch(API_BASE + "/admin/delete", {
+        method: "POST",
+        headers: admHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ type: type, key: keys[i++] })
+      }).then(function(r) { return r.json(); })
+        .then(function(d) { if (d && d.ok) ok++; })
+        .catch(function() {})
+        .then(next);
+    })();
+  }
 
   // Send update emails now — force-checks GitHub for new releases, emails
   // subscribers if any are found, then refreshes the displayed release data.
-  $("admSendBtn").addEventListener("click", function() {
-    if (!adminToken) return;
+  function admSendEmails() {
     var btn = $("admSendBtn");
+    if (!adminToken || btn.disabled) return;
+    if (admArm(btn, "Click again to confirm", "Send update emails (all apps)", 4000)) return;
     btn.disabled = true;
     btn.textContent = "Checking…";
-    fetch(API_BASE + "/admin/run?token=" + adminToken, { headers: { "Accept": "application/json" } })
+    fetch(API_BASE + "/admin/run", { method: "POST", headers: admHeaders() })
       .then(function(r) { return r.json(); })
       .then(function(d) {
         var sent = d.reduce(function(n, x) { return n + (x.sent || 0); }, 0);
@@ -807,56 +1067,140 @@ APPS.forEach(function(a){if(!a.soon)load(a);loadReviews(a)});
             load(a, true);
           }
         });
-        setTimeout(function() { btn.textContent = "Send update emails now"; }, 3000);
+        setTimeout(function() { btn.textContent = "Send update emails (all apps)"; }, 3000);
       })
       .catch(function() {
-        btn.textContent = "Send update emails now";
+        btn.textContent = "Send update emails (all apps)";
         btn.disabled = false;
         toast("Failed to send emails.");
       });
-  });
-  // Console extras: refresh, CSV export, show/hide token, Esc and backdrop close
-  $("admRefresh").addEventListener("click", function() {
-    var b = this;
-    b.disabled = true; b.textContent = "Refreshing…";
-    loadAdminData(function() { b.disabled = false; b.textContent = "Refresh"; });
-  });
+  }
 
-  $("admExport").addEventListener("click", function() {
-    if (!adminData.subscribers.length) { toast("Nothing to export."); return; }
-    var cell = function(v) {
-      v = String(v == null ? "" : v);
-      if (/^[=+\-@\t\r]/.test(v)) v = "'" + v;
-      return '"' + v.replace(/"/g, '""') + '"';
-    };
-    var rows = [["App", "Repository", "Email", "Signed up"]];
-    adminData.subscribers.forEach(function(x) {
-      var rest = String(x.key || "").slice(4), i = rest.indexOf(":");
-      rows.push([x.app || "", i > -1 ? rest.slice(0, i) : rest, i > -1 ? rest.slice(i + 1) : "", x.t ? fmtDate(x.t) : ""]);
+  // ----- Keyboard: focus trap, arrow keys in tab/app groups -----
+  function admTrap(e) {
+    var dlg = !$("adminDash").hidden ? $("adminDash") : !$("adminModal").hidden ? $("adminModal") : null;
+    if (!dlg) return;
+    var f = [].slice.call(dlg.querySelectorAll('button,input,select,a[href],[tabindex]:not([tabindex="-1"])')).filter(function(el) {
+      return !el.disabled && el.offsetParent !== null;
     });
-    var csv = "\ufeff" + rows.map(function(r) { return r.map(cell).join(","); }).join("\r\n");
-    var a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-    a.download = "subscribers-" + new Date().toISOString().slice(0, 10) + ".csv";
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(function() { URL.revokeObjectURL(a.href); }, 1000);
-    toast("Exported " + adminData.subscribers.length + " sign-up" + (adminData.subscribers.length > 1 ? "s" : "") + ".");
+    if (!f.length) return;
+    var first = f[0], last = f[f.length - 1], a = document.activeElement;
+    if (!dlg.contains(a) || (e.shiftKey && (a === first || a === dlg.querySelector(".admc")))) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+    else if (!e.shiftKey && a === last) { e.preventDefault(); first.focus(); }
+  }
+  function admArrow(e) {
+    var t = e.target, grp = t.closest && t.closest(".admTabs,.admApps");
+    if (!grp) return;
+    var els = [].slice.call(grp.querySelectorAll("button")), i = els.indexOf(t), n = null;
+    if (i < 0) return;
+    if (e.key === "ArrowRight") n = i + 1;
+    else if (e.key === "ArrowLeft") n = i - 1;
+    else if (e.key === "Home") n = 0;
+    else if (e.key === "End") n = els.length - 1;
+    if (n === null) return;
+    n = (n + els.length) % els.length;
+    e.preventDefault();
+    els[n].focus();
+    if (grp.classList.contains("admTabs")) els[n].click();
+  }
+
+  // ----- Events: one delegated listener per event type -----
+  // Easter egg: 5 clicks on the brand name opens the admin login modal
+  function admBrandTap(e) {
+    if (e.target.classList.contains("brand") || (e.target.closest && e.target.closest(".brand"))) {
+      var b = e.target.closest(".brand") || e.target;
+      if (b.textContent.includes(SITE) && !location.hash) {
+        adminBrandClicks++;
+        if (adminBrandClicks >= 5) {
+          adminBrandClicks = 0;
+          showAdminModal();
+        }
+        return true;
+      }
+    }
+    return false;
+  }
+
+  document.addEventListener("click", function(e) {
+    if (admBrandTap(e) || $("adminDash").hidden) return;
+    var t = e.target, b, k;
+    if ((b = t.closest("[data-app]"))) {
+      admApp = b.dataset.app; admClearSel(); admResetLimits();
+      renderAdminApps(); renderAll();
+    } else if ((b = t.closest("[data-tab]"))) {
+      admShowTab(b.dataset.tab);
+    } else if ((b = t.closest("[data-more]"))) {
+      k = b.dataset.more; admLimit[k] += ADM_PAGE; renderAdminTab(k);
+    } else if (t.closest("[data-sort]")) {
+      admSort = admSort === "new" ? "old" : "new"; syncSort(); admResetLimits();
+      ADM_KINDS.forEach(renderAdminTab);
+    } else if ((b = t.closest("[data-export]"))) {
+      admExportCsv(b.dataset.export);
+    } else if ((b = t.closest("[data-bulk]"))) {
+      k = b.closest(".admBar").id.replace("admBar-", "");
+      if (b.dataset.bulk === "clear") admClearSel(); else admDeleteSelected(k, b);
+    } else if ((b = t.closest(".del[data-key]"))) {
+      admDeleteOne(b);
+    } else if (t.closest("#admRefresh")) {
+      var rb = $("admRefresh");
+      if (rb.disabled) return;
+      rb.disabled = true; rb.textContent = "Refreshing…";
+      loadAdminData(function() { rb.disabled = false; rb.textContent = "Refresh"; });
+    } else if (t.closest("#admSendBtn")) {
+      admSendEmails();
+    } else if (t.closest("#adminCloseDash")) {
+      adminLogout();
+    }
   });
 
+  document.addEventListener("input", function(e) {      // search, debounced
+    var k = e.target.dataset && e.target.dataset.search;
+    if (!k || $("adminDash").hidden) return;
+    clearTimeout(admDeb[k]);
+    admDeb[k] = setTimeout(function() { admLimit[k] = ADM_PAGE; admClearSel(); renderAdminTab(k); }, 150);
+  });
+
+  document.addEventListener("change", function(e) {
+    var t = e.target, k;
+    if ($("adminDash").hidden || !t.dataset) return;
+    if (t.dataset.filter) {
+      k = t.dataset.kind; admLimit[k] = ADM_PAGE; admClearSel(); renderAdminTab(k);
+    } else if (t.dataset.selall) {
+      k = t.dataset.selall;
+      if (admSelKind !== k) { admSel = {}; admSelKind = k; }
+      (admView[k] || []).slice(0, admLimit[k]).forEach(function(r) { if (t.checked) admSel[r.key] = ADM_TYPE[k]; else delete admSel[r.key]; });
+      if (!Object.keys(admSel).length) admSelKind = "";
+      renderAdminTab(k);
+    } else if (t.hasAttribute("data-pick")) {
+      k = t.dataset.kind;
+      if (admSelKind !== k) { admSel = {}; admSelKind = k; }
+      if (t.checked) admSel[t.dataset.key] = t.dataset.type; else delete admSel[t.dataset.key];
+      if (!Object.keys(admSel).length) admSelKind = "";
+      var row = t.closest(".admItem,tr"); if (row) row.classList.toggle("sel", t.checked);
+      updateBar(k);
+    }
+  });
+
+  document.addEventListener("keydown", function(e) {
+    if ($("adminDash").hidden && $("adminModal").hidden) return;
+    admLast = Date.now();
+    if (e.key === "Escape") { if (!$("adminDash").hidden) adminLogout(); else $("adminCancelBtn").click(); }
+    else if (e.key === "Tab") admTrap(e);
+    else if (!$("adminDash").hidden) admArrow(e);
+  });
+  document.addEventListener("pointerdown", function() { if (!$("adminDash").hidden) admLast = Date.now(); });
+
+  // Login dialog
+  $("adminPass").addEventListener("keydown", function(e) { if (e.key === "Enter") adminLogin(); });
+  $("adminLoginBtn").addEventListener("click", adminLogin);
+  $("adminCancelBtn").addEventListener("click", function() { $("adminModal").hidden = true; admRestoreFocus(); });
+  $("adminModal").addEventListener("click", function(e) { if (e.target === this) $("adminCancelBtn").click(); });
   $("adminShow").addEventListener("click", function() {
     var p = $("adminPass"), show = p.type === "password";
     p.type = show ? "text" : "password";
     this.textContent = show ? "Hide" : "Show";
     this.setAttribute("aria-pressed", String(show));
     p.focus();
-  });
-
-  $("adminModal").addEventListener("click", function(e) { if (e.target === this) $("adminCancelBtn").click(); });
-
-  document.addEventListener("keydown", function(e) {
-    if (e.key !== "Escape") return;
-    if (!$("adminDash").hidden) $("adminCloseDash").click();
-    else if (!$("adminModal").hidden) $("adminCancelBtn").click();
   });
   </script>
  </body>
