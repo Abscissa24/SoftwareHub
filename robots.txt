@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://abscissa.co.za/sitemap.xml

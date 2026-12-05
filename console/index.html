@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en-ZA"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://challenges.cloudflare.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://hub-api.abscissa24.workers.dev https://cloudflareinsights.com; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'"><meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#060a13" media="(prefers-color-scheme: dark)"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>Console | Abscissa Technologies</title><link rel="icon" href="/assets/favicon.png"><link rel="apple-touch-icon" href="/assets/favicon.png">
+<link rel="preload" href="/assets/fonts/google-sans-flex.woff2" as="font" type="font/woff2" crossorigin>
+<script src="/assets/init.js"></script><link rel="stylesheet" href="/assets/site.css">
+<link rel="stylesheet" href="/assets/console.css"></head>
+<body>
+<header class="scrolled"><div class="w"><a href="/" aria-label="Abscissa Technologies home"><img class="ll" src="/assets/logo.png" alt="Abscissa Technologies" width="253" height="58"><img class="ld" src="/assets/logo-dark.png" alt="Abscissa Technologies" width="253" height="58"></a><span></span><div class="act"><button class="tog" id="tog" type="button" aria-label="Change colour theme"></button></div></div></header>
+<main>
+<div id="login" class="cw login"><p class="eyebrow">Console</p><h1>Sign in</h1>
+<form id="lf"><input id="tok" type="password" placeholder="Access token" aria-label="Access token" autocomplete="current-password" required><button class="btn" type="submit">Continue</button><p id="le" class="small err" role="alert"></p></form></div>
+<div id="app" class="cw" hidden>
+<div class="top"><h1>Console</h1><button class="b2" id="out" type="button">Sign out</button></div>
+<div class="tabs" role="tablist"><button class="tab" role="tab" data-t="ov">Overview</button><button class="tab" role="tab" data-t="in">Inbox</button><button class="tab" role="tab" data-t="rv">Reviews</button><button class="tab" role="tab" data-t="sb">Subscribers</button></div>
+<div id="view" aria-live="polite"></div>
+</div></main>
+<script src="/assets/site.js" defer></script><script src="/assets/scrollbar.js" defer></script><script src="/assets/console.js" defer></script>
+</body></html>

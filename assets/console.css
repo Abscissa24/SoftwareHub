@@ -1,0 +1,22 @@
+.cw{max-width:980px;margin:0 auto;padding:2.5rem clamp(1.25rem,5vw,2.5rem) 5rem}
+.login{max-width:420px;margin:12vh auto 0}.login form{margin-top:1.6rem}
+.top{display:flex;justify-content:space-between;align-items:center;gap:1rem;margin-bottom:2rem}.top h1{font-size:1.6rem}
+.tabs{display:flex;gap:.4rem;flex-wrap:wrap;margin-bottom:2rem}
+.tab{height:40px;padding:0 1.2rem;border-radius:999px;border:1px solid var(--bd);background:none;color:var(--mute);font:inherit;font-size:.9rem;cursor:pointer}
+.tab[aria-selected=true]{background:var(--card);color:var(--hi);border-color:var(--acc)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1rem;margin-bottom:2.5rem}
+.stat{padding:1.3rem 1.5rem}.stat b{display:block;font-size:2rem;color:var(--hi);font-weight:600;line-height:1}.stat span{font-size:.8rem;color:var(--mute)}
+.sec{font-size:.75rem;letter-spacing:.14em;text-transform:uppercase;color:var(--acc);margin:2.2rem 0 1rem;font-weight:600}
+.item{padding:1.4rem 1.6rem;gap:.5rem;margin-bottom:1rem}.item:hover{transform:none;border-color:var(--bd)}
+.meta{display:flex;flex-wrap:wrap;gap:.4rem 1rem;font-size:.8rem;color:var(--mute);align-items:center}
+.badge{padding:.15rem .7rem;border-radius:999px;background:var(--glow);color:var(--acc);font-size:.72rem;font-weight:600}
+.msg{white-space:pre-wrap;word-break:break-word;color:var(--ink);margin:.2rem 0}
+.acts{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;margin-top:.3rem}
+.b2{height:36px;padding:0 1rem;border-radius:999px;border:1px solid var(--bd);background:none;color:var(--hi);font:inherit;font-size:.82rem;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.b2:hover{border-color:var(--acc)}.b2.del{color:#e5484d}.b2:disabled{opacity:.5;cursor:default}
+.app{display:grid;grid-template-columns:1fr auto;gap:1rem;align-items:center}
+.app h3{font-size:1.1rem}.note{font-size:.85rem;color:var(--mute);margin:.2rem 0 0}.ok{color:#2fb56a!important}.err{color:#e5484d!important}
+.bar{display:flex;gap:.8rem;flex-wrap:wrap;margin-bottom:1.5rem}.bar input,.bar select{max-width:320px}
+.empty{color:var(--mute);padding:2rem 0}
+.sub{display:flex;justify-content:space-between;gap:1rem;align-items:center;padding:.9rem 0;border-bottom:1px solid var(--bd);font-size:.92rem;word-break:break-all}
+@media(max-width:640px){.app{grid-template-columns:1fr}}

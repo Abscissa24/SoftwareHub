@@ -5,8 +5,7 @@
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET,POST,OPTIONS", "Access-Control-Allow-Headers": "Content-Type, Authorization", "Access-Control-Max-Age": "86400" };
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 const repos = (env) => (env.REPOS || "").split(",").map((s) => s.trim()).filter(Boolean);
-// Admin auth: "Authorization: Bearer <token>" (used by the site's console, keeps the token out of URLs and logs).
-// "?token=" is still accepted so the server-rendered /admin page and its links keep working.
+// Admin auth: "Authorization: Bearer <token>" only (used by /console/ on the website; never put in a URL).
 const safeEq = (a, b) => {
   const x = new TextEncoder().encode(String(a)), y = new TextEncoder().encode(String(b));
   let d = x.length ^ y.length;
@@ -15,13 +14,49 @@ const safeEq = (a, b) => {
 };
 const adminToken = (req, u) => {
   const m = (req.headers.get("Authorization") || "").match(/^Bearer\s+(.+)$/i);
-  return m ? m[1].trim() : u.searchParams.get("token") || "";
+  return m ? m[1].trim() : "";
 };
 const isAdmin = (req, u, env) => Boolean(env.ADMIN_TOKEN) && safeEq(adminToken(req, u), env.ADMIN_TOKEN);
+async function adminGate(req, u, env) {
+  const k = `rl:adm:${req.headers.get("CF-Connecting-IP") || "unknown"}:${Math.floor(Date.now() / 36e5)}`;
+  const n = parseInt((await env.HUB.get(k)) || "0", 10);
+  if (n >= 10) return json({ error: "too many attempts" }, 429);
+  if (isAdmin(req, u, env)) return null;
+  await env.HUB.put(k, String(n + 1), { expirationTtl: 3700 });
+  return json({ error: "not found" }, 404);
+}
 const clip = (v, n) => String(v || "").slice(0, n);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const when = (t) => { const d = new Date(Number(t)); return isNaN(d) ? "Unknown date" : d.toISOString().replace("T", " ").slice(0, 16) + " UTC"; };
 const html = (body) => new Response(body, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex, nofollow", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" } });
+
+// Emails a notification to the company inbox (needs RESEND_API_KEY and MAIL_FROM; see wrangler.toml).
+async function notify(env, subject, text, replyTo) {
+  if (!env.RESEND_API_KEY || !env.MAIL_FROM) return;
+  const body = { from: env.MAIL_FROM, to: env.NOTIFY_TO || "info@abscissa.co.za", subject: String(subject).replace(/[\r\n]+/g, " ").slice(0, 200), text };
+  if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(replyTo || ""))) body.reply_to = replyTo;
+  try {
+    await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: "Bearer " + env.RESEND_API_KEY, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  } catch {}
+}
+
+// Basic abuse protection: per-IP hourly limit (stored in KV) and optional Cloudflare Turnstile check.
+async function limited(env, req, kind, max) {
+  const ip = req.headers.get("CF-Connecting-IP") || "unknown";
+  const k = `rl:${kind}:${ip}:${Math.floor(Date.now() / 36e5)}`;
+  const n = parseInt((await env.HUB.get(k)) || "0", 10);
+  if (n >= max) return true;
+  await env.HUB.put(k, String(n + 1), { expirationTtl: 3700 });
+  return false;
+}
+async function human(env, token, ip) {
+  if (!env.TURNSTILE_SECRET) return true;
+  if (!token) return false;
+  try {
+    const r = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body: new URLSearchParams({ secret: env.TURNSTILE_SECRET, response: String(token), remoteip: ip }) });
+    return Boolean((await r.json()).success);
+  } catch { return false; }
+}
 
 async function entries(env, prefix) {
   const list = await env.HUB.list({ prefix, limit: 1000 });
@@ -30,90 +65,6 @@ async function entries(env, prefix) {
     try { v = JSON.parse((await env.HUB.get(k.name)) || "{}"); } catch {}
     return { key: k.name, ...(v && typeof v === "object" ? v : {}) };
   }));
-}
-
-async function adminPage(env, token) {
-  const [fb, subs, revs] = await Promise.all([entries(env, "fb:"), entries(env, "sub:"), entries(env, "rev:")]);
-  const fbRows = fb.sort((a, b) => (Number(String(b.key).split(":")[1]) || 0) - (Number(String(a.key).split(":")[1]) || 0)).map((r) => {
-    const meta = [r.app || "Unknown app", r.version ? "v" + r.version : "", r.os || ""].filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join("");
-    const email = r.email ? `<a href="mailto:${esc(r.email)}">${esc(r.email)}</a>` : "No email provided";
-    return `<article class="item"><div class="meta">${meta}<span class="date">${when(String(r.key).split(":")[1])}</span></div><p class="msg">${esc(r.message || "").replace(/\n/g, "<br>")}</p><p class="email">${email}</p></article>`;
-  }).join("");
-  const subRows = subs.sort((a, b) => (Number(b.t) || 0) - (Number(a.t) || 0)).map((s) => {
-    const rest = String(s.key).slice(4), i = rest.indexOf(":"), repo = i > -1 ? rest.slice(0, i) : rest, email = i > -1 ? rest.slice(i + 1) : "";
-    return `<tr><td>${esc(s.app || "")}</td><td><code>${esc(repo)}</code></td><td><a href="mailto:${esc(email)}">${esc(email)}</a></td><td>${when(s.t)}</td></tr>`;
-  }).join("");
-  const revRows = revs.sort((a, b) => (Number(String(b.key).split(":")[2]) || 0) - (Number(String(a.key).split(":")[2]) || 0)).map((r) => {
-    const parts = String(r.key).split(":"), repo = parts[1] || "", t = Number(parts[2]) || 0;
-    const stars = Array.from({ length: 5 }, (_, i) => `<span style="color:${i < (r.rating||0) ? '#ffd43b' : '#ccc'}">&#9733;</span>`).join("");
-    const email = r.email ? `<a href="mailto:${esc(r.email)}">${esc(r.email)}</a>` : "Anonymous";
-    return `<article class="item"><div class="meta"><span>${esc(r.app || "")}</span><code>${esc(repo)}</code><span style="font-size:1.1rem">${stars}</span><span class="date">${when(t)}</span></div><p class="msg">${esc(r.message || "").replace(/\n/g, "<br>")}</p><p class="email">${email}</p></article>`;
-  }).join("");
-  const q = encodeURIComponent(token);
-  return `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow">
-<meta name="referrer" content="no-referrer">
-<title>Software Hub admin</title>
-<style>
-:root{color-scheme:light dark;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.5}
-*{box-sizing:border-box}
-body{margin:0;background:#f4f7f6;color:#17211f}
-main{max-width:1000px;margin:0 auto;padding:2rem 1.2rem 4rem}
-header{border-bottom:2px solid #d8e3e0;padding-bottom:1rem;margin-bottom:2rem}
-h1{margin:0;font-size:1.8rem;letter-spacing:-.02em}
-h2{font-size:1.15rem;margin:0 0 1rem}
-p{margin:.3rem 0}
-.sub{opacity:.7;font-size:.95rem}
-.count{display:inline-block;margin-left:.4rem;padding:.05rem .55rem;border-radius:999px;background:#d8e3e0;font-size:.8rem;vertical-align:middle}
-section{margin-top:2.2rem}
-.item{background:#fff;border:1px solid #d8e3e0;border-radius:14px;padding:1rem 1.1rem;margin-bottom:.8rem}
-.meta{display:flex;flex-wrap:wrap;gap:.4rem .8rem;font-size:.85rem;color:#4b5d5b;margin-bottom:.5rem}
-.meta span{background:#eef4f2;border-radius:999px;padding:.1rem .6rem}
-.meta .date{margin-left:auto;background:none;padding:0}
-.msg{margin:.2rem 0 .6rem;overflow-wrap:anywhere}
-.email{font-size:.88rem;color:#4b5d5b}
-.empty{opacity:.65;font-style:italic}
-.tablewrap{overflow-x:auto;background:#fff;border:1px solid #d8e3e0;border-radius:14px}
-table{width:100%;border-collapse:collapse;font-size:.92rem}
-th,td{text-align:left;padding:.7rem .9rem;border-bottom:1px solid #edf2f1;vertical-align:top}
-th{font-size:.78rem;text-transform:uppercase;letter-spacing:.05em;color:#4b5d5b;background:#f8faf9}
-tr:last-child td{border-bottom:0}
-code{font:.85em ui-monospace,Menlo,Consolas,monospace}
-footer{margin-top:3rem;padding-top:1rem;border-top:2px solid #d8e3e0;font-size:.85rem;color:#4b5d5b}
-a,.linkbtn{color:#0b6a70}
-.linkbtn{font:inherit;background:none;border:0;padding:0;text-decoration:underline;cursor:pointer}
-@media(prefers-color-scheme:dark){body{background:#0f1514;color:#e4efed}header,footer{border-color:#2a3a37}.item,.tablewrap{background:#16201f;border-color:#2a3a37}.meta span{background:#22302e}.meta .date{background:none}.meta,.email,th,footer{color:#a9c0bb}th{background:#1b2826}th,td{border-color:#2a3a37}.count{background:#2a3a37}a,.linkbtn{color:#5fd0bd}}
-</style>
-</head>
-<body>
-<main>
-<header>
-<h1>Software Hub admin</h1>
-<p class="sub">Private dashboard. Keep this URL to yourself — anyone with it can read these entries.</p>
-</header>
-<section>
-<h2>Problem reports and ideas<span class="count">${fb.length}</span></h2>
-${fbRows || '<p class="empty">No reports yet.</p>'}
-</section>
-<section>
-<h2>Update sign-ups<span class="count">${subs.length}</span></h2>
-  ${subRows ? `<div class="tablewrap"><table><thead><tr><th>App</th><th>Repository</th><th>Email</th><th>Signed up</th></tr></thead><tbody>${subRows}</tbody></table></div>` : '<p class="empty">No sign-ups yet.</p>'}
-  </section>
-  <section>
-  <h2>Reviews<span class="count">${revs.length}</span></h2>
-  ${revRows || '<p class="empty">No reviews yet.</p>'}
-  </section>
-  <footer>
-  <p>Generated ${new Date().toISOString().replace("T", " ").slice(0, 16)} UTC · <a href="/admin?token=${q}">Refresh</a> · <form method="post" action="/admin/run?token=${q}" style="display:inline"><button type="submit" class="linkbtn">Check for updates now</button></form> · <a href="/admin/feedback?token=${q}">Reports JSON</a> · <a href="/admin/subscribers?token=${q}">Sign-ups JSON</a> · <a href="/admin/reviews?token=${q}">Reviews JSON</a></p>
-  <p>Showing up to 1000 entries per section. Reports and reviews are kept for 180 days.</p>
-</footer>
-</main>
-</body>
-</html>`;
 }
 
 async function releases(env, repo) {
@@ -140,6 +91,16 @@ async function latestRelease(env, repo) {
   return list.find((x) => !x.prerelease && !x.draft) || null;
 }
 
+async function sendUpdateEmail(env, repo, tag, to, test) {
+  const name = repo.split("/")[1], version = String(tag).replace(/^(RT-|CCU-|v)/i, "");
+  const r = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + env.RESEND_API_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify({ from: env.MAIL_FROM, to, reply_to: env.NOTIFY_TO || "info@abscissa.co.za", subject: `${test ? "[TEST] " : ""}${name} ${version} is available`, text: `${test ? "[TEST EMAIL: sent only to the company inbox, not to subscribers]\n\n" : ""}A new version of ${name} (${version}) is ready to download.\n\n${env.SITE_URL || ""}\n\nYou are receiving this because you asked to be notified. Reply to this email to stop.` }),
+  });
+  return { ok: r.ok, error: r.ok ? "" : (await r.text()).slice(0, 300) };
+}
+
 async function runUpdates(env) {
   const out = [];
   for (const repo of repos(env)) {
@@ -160,18 +121,12 @@ async function runUpdates(env) {
       }
       if (last === latest.tag_name) { out.push({ repo, status: "already current", version: latest.tag_name }); continue; }
       if (!mailReady) { out.push({ repo, version: latest.tag_name, ...mailProblem() }); continue; }
-      const name = repo.split("/")[1], version = latest.tag_name.replace(/^(RT-|CCU-|v)/i, "");
       const subs = await env.HUB.list({ prefix: `sub:${repo}:` });
       let sent = 0, failed = 0, error = "";
       for (const k of subs.keys) {
         const to = k.name.split(":").slice(2).join(":");
-        const r = await fetch("https://api.resend.com/emails", {
-          method: "POST",
-          headers: { Authorization: "Bearer " + env.RESEND_API_KEY, "Content-Type": "application/json" },
-          body: JSON.stringify({ from, to, subject: `${name} ${version} is available`, text: `A new version of ${name} (${version}) is ready to download.\n\n${env.SITE_URL || ""}\n\nYou are receiving this because you asked to be notified. Reply to this email to stop.` }),
-        });
-        if (r.ok) sent++;
-        else { failed++; if (!error) error = (await r.text()).slice(0, 300); }
+        const r = await sendUpdateEmail(env, repo, latest.tag_name, to, false);
+        if (r.ok) sent++; else { failed++; if (!error) error = r.error; }
       }
       await env.HUB.put("last:" + repo, latest.tag_name);
       out.push({ repo, status: "checked", version: latest.tag_name, sent, failed, ...(error ? { error } : {}) });
@@ -202,6 +157,7 @@ export default {
       }
       // POST /subscribe  { repo, app, email }
       if (req.method === "POST" && p[0] === "subscribe") {
+        if (await limited(env, req, "sub", 10)) return json({ error: "slow down" }, 429);
         const b = await req.json(), email = clip(b.email, 200).toLowerCase(), repo = clip(b.repo, 100);
         if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !repos(env).includes(repo)) return json({ error: "invalid" }, 400);
         await env.HUB.put(`sub:${repo}:${email}`, JSON.stringify({ app: clip(b.app, 80), t: Date.now() }));
@@ -209,17 +165,23 @@ export default {
       }
       // POST /feedback  { app, version, os, message, email }
       if (req.method === "POST" && p[0] === "feedback") {
+        if (await limited(env, req, "fb", 5)) return json({ error: "slow down" }, 429);
         const b = await req.json(), message = clip(b.message, 3000).trim();
         if (!message) return json({ error: "empty" }, 400);
+        if (clip(b.app, 80) === "Abscissa website enquiry" && !(await human(env, b.token, req.headers.get("CF-Connecting-IP") || ""))) return json({ error: "verification failed" }, 400);
         await env.HUB.put(`fb:${Date.now()}:${crypto.randomUUID().slice(0, 6)}`, JSON.stringify({ app: clip(b.app, 80), version: clip(b.version, 40), os: clip(b.os, 20), email: clip(b.email, 200), message }), { expirationTtl: 60 * 60 * 24 * 180 });
+        if (clip(b.app, 80) === "Abscissa website enquiry") ctx.waitUntil(notify(env, "New website enquiry", message + "\n\nReply-to: " + clip(b.email, 200), clip(b.email, 200)));
+        else ctx.waitUntil(notify(env, "Problem report: " + clip(b.app, 80) + (clip(b.version, 40) ? " " + clip(b.version, 40) : ""), message + "\n\nApp: " + clip(b.app, 80) + "\nVersion: " + (clip(b.version, 40) || "unknown") + "\nOS: " + (clip(b.os, 20) || "unknown") + "\nEmail: " + (clip(b.email, 200) || "not provided"), clip(b.email, 200)));
         return json({ ok: true });
       }
       // POST /review  { repo, app, rating, message, email }
       if (req.method === "POST" && p[0] === "review") {
+        if (await limited(env, req, "rev", 5)) return json({ error: "slow down" }, 429);
         const b = await req.json(), message = clip(b.message, 3000).trim(), repo = clip(b.repo, 100);
         const rating = parseInt(b.rating, 10);
         if (!message || rating < 1 || rating > 5 || !repos(env).includes(repo)) return json({ error: "invalid" }, 400);
         await env.HUB.put(`rev:${repo}:${Date.now()}:${crypto.randomUUID().slice(0, 6)}`, JSON.stringify({ app: clip(b.app, 80), rating, message, email: clip(b.email, 200) }), { expirationTtl: 60 * 60 * 24 * 180 });
+        ctx.waitUntil(notify(env, "New review: " + clip(b.app, 80) + " (" + rating + "/5)", clip(b.app, 80) + " - " + rating + " out of 5\n\n" + message + "\n\nEmail: " + (clip(b.email, 200) || "not provided"), clip(b.email, 200)));
         return json({ ok: true });
       }
       // GET /reviews/<owner>/<repo>
@@ -231,17 +193,25 @@ export default {
           let v = {};
           try { v = JSON.parse((await env.HUB.get(k.name)) || "{}"); } catch {}
           const t = Number(String(k.name).split(":")[2]) || 0;
-          return { ...(v && typeof v === "object" ? v : {}), t };
+          const em = String((v && v.email) || "").match(/^([^@]+)@([^@]+)\.([^.@]+)$/);
+          return { ...(v && typeof v === "object" ? v : {}), email: em ? em[1][0] + "***@" + em[2][0] + "***." + em[3] : "", t };
         }));
         return json(reviews.sort((a, b) => (b.t || 0) - (a.t || 0)));
       }
       // GET /admin (private dashboard), /admin/check, /admin/feedback, /admin/subscribers, /admin/reviews
       // Auth: "Authorization: Bearer <token>" or ?token=<token>
       if (req.method === "GET" && p[0] === "admin") {
-        if (!isAdmin(req, u, env)) return json({ error: "not found" }, 404);
-        if (p.length === 1) return html(await adminPage(env, adminToken(req, u)));
+        const denied = await adminGate(req, u, env); if (denied) return denied;
         if (p.length === 2 && p[1] === "check") return json({ ok: true });
-        if (p.length === 2 && p[1] === "run") return json({ error: "use POST" }, 405);
+        if (p.length === 2 && p[1] === "overview") {
+          const apps = [];
+          for (const repo of repos(env)) {
+            let latest = "", err = "";
+            try { latest = (await latestRelease(env, repo))?.tag_name || ""; } catch (e) { err = "GitHub unreachable"; }
+            apps.push({ repo, name: repo.split("/")[1], latest, notified: (await env.HUB.get("last:" + repo)) || "", subscribers: (await env.HUB.list({ prefix: `sub:${repo}:` })).keys.length, ...(err ? { error: err } : {}) });
+          }
+          return json({ apps, notifyTo: env.NOTIFY_TO || "info@abscissa.co.za", mail: Boolean(env.RESEND_API_KEY && env.MAIL_FROM), turnstile: Boolean(env.TURNSTILE_SECRET) });
+        }
         if (p.length === 2 && (p[1] === "feedback" || p[1] === "subscribers" || p[1] === "reviews")) {
           const prefix = p[1] === "feedback" ? "fb:" : p[1] === "reviews" ? "rev:" : "sub:";
           const list = await entries(env, prefix);
@@ -258,11 +228,21 @@ export default {
       // POST /admin/run     (check for new releases now and email subscribers)
       // POST /admin/delete  { type: "fb"|"sub"|"rev", key: "..." }
       if (req.method === "POST" && p[0] === "admin") {
-        if (!isAdmin(req, u, env)) return json({ error: "not found" }, 404);
+        const denied = await adminGate(req, u, env); if (denied) return denied;
         if (p.length === 2 && p[1] === "run") return json(await runUpdates(env));
+        // Force-send the update email for one app to the company inbox only (never to subscribers), even when nothing is new.
+        if (p.length === 2 && p[1] === "test-update") {
+          const b = await req.json(), repo = clip(b.repo, 100);
+          if (!repos(env).includes(repo)) return json({ error: "unknown app" }, 400);
+          if (!env.RESEND_API_KEY || !env.MAIL_FROM) return json({ error: "Email is not configured on the worker" }, 400);
+          const latest = await latestRelease(env, repo);
+          if (!latest) return json({ error: "No stable release found" }, 404);
+          const to = env.NOTIFY_TO || "info@abscissa.co.za", r = await sendUpdateEmail(env, repo, latest.tag_name, to, true);
+          return r.ok ? json({ ok: true, to, version: latest.tag_name }) : json({ error: r.error || "Email failed" }, 502);
+        }
         if (p[1] === "delete") {
           const b = await req.json();
-          if (!b.type || !b.key) return json({ error: "invalid" }, 400);
+          if (!/^(fb|rev|sub):/.test(String(b.key || ""))) return json({ error: "invalid" }, 400);
           await env.HUB.delete(b.key);
           return json({ ok: true });
         }

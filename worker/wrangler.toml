@@ -4,14 +4,17 @@ compatibility_date = "2026-01-01"
 
 [vars]
 REPOS = "Abscissa24/CCU,Abscissa24/RT"
-SITE_URL = "https://abscissa.co.za/"
+SITE_URL = "https://abscissa.co.za/software/"
+# Reviews, problem reports and website enquiries are emailed here
+NOTIFY_TO = "info@abscissa.co.za"
 # Production: verified domain at resend.com
 MAIL_FROM = "Software Hub <updates@abscissa.co.za>"
 
 # Required secrets (set with: wrangler secret put <NAME>):
-#   ADMIN_TOKEN  - long random string for the /admin dashboard
+#   ADMIN_TOKEN  - long random string; the password for the developer console at /console/
 #   RESEND_API_KEY - Resend API key (required for "Get notified of new versions")
 # Optional secret:
+#   TURNSTILE_SECRET - Cloudflare Turnstile secret key (turns on bot checks for the website enquiry form)
 #   GITHUB_TOKEN - a GitHub token with no permissions, for a higher request limit
 
 [[kv_namespaces]]
