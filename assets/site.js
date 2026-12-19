@@ -1,7 +1,7 @@
 /* Abscissa Technologies: shared site script.
    SETTINGS: fill these in when ready. Empty means the feature stays off. */
 var SITE_CONFIG={
-  WHATSAPP:"27733536084",          // business WhatsApp number, digits only with country code, e.g. "27821234567"
+  WHATSAPP:"27743166549",
   TURNSTILE_SITEKEY:"", // Cloudflare Turnstile site key (public). Also set TURNSTILE_SECRET on the worker.
   CF_ANALYTICS_TOKEN:"",// Cloudflare Web Analytics token (cookie-free). Optional.
   API:"https://hub-api.abscissa24.workers.dev"
